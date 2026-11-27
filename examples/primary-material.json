@@ -1,0 +1,10 @@
+{
+  "_note": "synthetic fixture for local validation only",
+  "source_id": "primary",
+  "paragraphs": [
+    {"paragraph_id": "p1", "text": "We used density functional theory (DFT) to compute total energies for MAPbI3 (CH3NH3PbI3)."},
+    {"paragraph_id": "p2", "text": "We evaluate the DFT-based method on band-gap prediction."},
+    {"paragraph_id": "p3", "text": "The DFT-based method achieves a mean absolute error (MAE) of 0.21 eV on band-gap prediction."},
+    {"paragraph_id": "p4", "text": "We measured a MAPbI3 single crystal."}
+  ]
+}

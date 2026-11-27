@@ -1,0 +1,7 @@
+{
+  "case_id": "synthetic-example-001",
+  "output_contract": {
+    "fields": ["case_id", "status", "result", "evidence_and_boundaries", "change_records", "sources"]
+  },
+  "_note": "synthetic fixture for local validation only"
+}

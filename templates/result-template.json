@@ -1,0 +1,32 @@
+{
+  "case_id": "<exact case_id from /input/case.json>",
+  "status": "success | partial | unable | refused",
+  "status_reason": null,
+  "result": {
+    "graph": {
+      "schema_version": "2.0",
+      "papers": [],
+      "nodes": [],
+      "edges": [],
+      "alignment": []
+    },
+    "queries": [
+      {
+        "id": "q1",
+        "kind": "nodes | edges | cross-paper | neighbors | path",
+        "intent": "The scientific question answered by this query",
+        "command": "The exact command actually executed",
+        "output": {"ok": true, "count": 0, "undetermined": []},
+        "answer": "An evidence-bound natural-language answer",
+        "undetermined": []
+      }
+    ]
+  },
+  "evidence_and_boundaries": {
+    "unreported": [],
+    "uncertain": [],
+    "conflicts": []
+  },
+  "change_records": [],
+  "sources": []
+}

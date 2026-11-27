@@ -1,0 +1,9 @@
+{
+  "_note": "synthetic fixture for local validation only",
+  "source_id": "secondary",
+  "paragraphs": [
+    {"paragraph_id": "s1", "text": "MAPbI3 films were deposited by spin coating."},
+    {"paragraph_id": "s2", "text": "A graph neural network (GNN) was evaluated on band-gap prediction."},
+    {"paragraph_id": "s3", "text": "The GNN achieves a mean absolute error (MAE) of 0.18 eV on band-gap prediction."}
+  ]
+}

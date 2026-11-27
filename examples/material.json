@@ -1,0 +1,5 @@
+{
+  "primary": ["p1", "p2", "p3", "p4"],
+  "secondary": ["s1", "s2", "s3"],
+  "_note": "synthetic fixture for local validation only"
+}

@@ -1,0 +1,234 @@
+{
+  "schema_version": "2.0",
+  "papers": [
+    {
+      "source_id": "primary",
+      "doi": "10.0000/synthetic-primary",
+      "title": "Synthetic Primary Example",
+      "authors": ["Alice Example"],
+      "license": "CC-BY-4.0",
+      "role": "primary"
+    },
+    {
+      "source_id": "secondary",
+      "doi": "10.0000/synthetic-secondary",
+      "title": "Synthetic Secondary Example",
+      "authors": ["Bob Example"],
+      "license": "CC-BY-4.0",
+      "role": "secondary"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "n001",
+      "type": "method",
+      "name": "density functional theory",
+      "aliases": ["DFT"],
+      "evidence": [
+        {"source_id": "primary", "paragraph_id": "p1", "quote": "We used density functional theory (DFT) to compute total energies for MAPbI3 (CH3NH3PbI3).", "mention_type": "self_stated"}
+      ],
+      "description": "Synthetic calculation method.",
+      "confidence": "high"
+    },
+    {
+      "id": "n002",
+      "type": "material",
+      "name": "MAPbI3",
+      "aliases": ["CH3NH3PbI3"],
+      "evidence": [
+        {"source_id": "primary", "paragraph_id": "p1", "quote": "We used density functional theory (DFT) to compute total energies for MAPbI3 (CH3NH3PbI3).", "mention_type": "self_stated"},
+        {"source_id": "secondary", "paragraph_id": "s1", "quote": "MAPbI3 films were deposited by spin coating.", "mention_type": "self_stated"}
+      ],
+      "description": "Canonical chemical material; physical samples remain distinct nodes.",
+      "confidence": "high"
+    },
+    {
+      "id": "n003",
+      "type": "method",
+      "name": "graph neural network",
+      "aliases": ["GNN"],
+      "evidence": [
+        {"source_id": "secondary", "paragraph_id": "s2", "quote": "A graph neural network (GNN) was evaluated on band-gap prediction.", "mention_type": "self_stated"}
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "n004",
+      "type": "task",
+      "name": "band-gap prediction",
+      "aliases": [],
+      "evidence": [
+        {"source_id": "primary", "paragraph_id": "p2", "quote": "We evaluate the DFT-based method on band-gap prediction.", "mention_type": "self_stated"},
+        {"source_id": "secondary", "paragraph_id": "s2", "quote": "A graph neural network (GNN) was evaluated on band-gap prediction.", "mention_type": "self_stated"}
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "n005",
+      "type": "metric",
+      "name": "mean absolute error",
+      "aliases": ["MAE"],
+      "evidence": [
+        {"source_id": "primary", "paragraph_id": "p3", "quote": "The DFT-based method achieves a mean absolute error (MAE) of 0.21 eV on band-gap prediction.", "mention_type": "self_stated"},
+        {"source_id": "secondary", "paragraph_id": "s3", "quote": "The GNN achieves a mean absolute error (MAE) of 0.18 eV on band-gap prediction.", "mention_type": "self_stated"}
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "n006",
+      "type": "material",
+      "name": "MAPbI3 single crystal",
+      "aliases": [],
+      "evidence": [
+        {"source_id": "primary", "paragraph_id": "p4", "quote": "We measured a MAPbI3 single crystal.", "mention_type": "self_stated"}
+      ],
+      "description": "A physical sample, kept distinct from the secondary thin-film samples.",
+      "confidence": "high"
+    },
+    {
+      "id": "n007",
+      "type": "material",
+      "name": "MAPbI3 films",
+      "aliases": [],
+      "evidence": [
+        {"source_id": "secondary", "paragraph_id": "s1", "quote": "MAPbI3 films were deposited by spin coating.", "mention_type": "self_stated"}
+      ],
+      "description": "Physical thin-film samples, not the primary single crystal.",
+      "confidence": "high"
+    },
+    {
+      "id": "n008",
+      "type": "conclusion",
+      "name": "mean absolute error (MAE) of 0.21 eV",
+      "aliases": [],
+      "evidence": [
+        {"source_id": "primary", "paragraph_id": "p3", "quote": "The DFT-based method achieves a mean absolute error (MAE) of 0.21 eV on band-gap prediction.", "mention_type": "self_stated"}
+      ],
+      "description": "Primary-paper numerical conclusion; not combined with the secondary result.",
+      "confidence": "high"
+    },
+    {
+      "id": "n009",
+      "type": "conclusion",
+      "name": "mean absolute error (MAE) of 0.18 eV",
+      "aliases": [],
+      "evidence": [
+        {"source_id": "secondary", "paragraph_id": "s3", "quote": "The GNN achieves a mean absolute error (MAE) of 0.18 eV on band-gap prediction.", "mention_type": "self_stated"}
+      ],
+      "description": "Secondary-paper numerical conclusion; conditions and numbers remain separate.",
+      "confidence": "high"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e001",
+      "type": "uses",
+      "subject": "n001",
+      "object": "n002",
+      "condition": null,
+      "evidence_strength": "direct",
+      "evidence": [
+        {"source_id": "primary", "paragraph_id": "p1", "quote": "We used density functional theory (DFT) to compute total energies for MAPbI3 (CH3NH3PbI3)."}
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "e002",
+      "type": "evaluates",
+      "subject": "n001",
+      "object": "n004",
+      "condition": null,
+      "evidence_strength": "direct",
+      "evidence": [
+        {"source_id": "primary", "paragraph_id": "p2", "quote": "We evaluate the DFT-based method on band-gap prediction."}
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "e003",
+      "type": "achieves",
+      "subject": "n001",
+      "object": "n005",
+      "condition": "band-gap prediction; MAE = 0.21 eV",
+      "evidence_strength": "direct",
+      "evidence": [
+        {"source_id": "primary", "paragraph_id": "p3", "quote": "The DFT-based method achieves a mean absolute error (MAE) of 0.21 eV on band-gap prediction."}
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "e004",
+      "type": "evaluates",
+      "subject": "n003",
+      "object": "n004",
+      "condition": null,
+      "evidence_strength": "direct",
+      "evidence": [
+        {"source_id": "secondary", "paragraph_id": "s2", "quote": "A graph neural network (GNN) was evaluated on band-gap prediction."}
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "e005",
+      "type": "achieves",
+      "subject": "n003",
+      "object": "n005",
+      "condition": "band-gap prediction; MAE = 0.18 eV",
+      "evidence_strength": "direct",
+      "evidence": [
+        {"source_id": "secondary", "paragraph_id": "s3", "quote": "The GNN achieves a mean absolute error (MAE) of 0.18 eV on band-gap prediction."}
+      ],
+      "confidence": "high"
+    }
+  ],
+  "alignment": [
+    {
+      "id": "a001",
+      "decision": "merged",
+      "canonical_id": "n002",
+      "node_ids": ["n002"],
+      "candidates": [
+        {"name": "MAPbI3", "source_id": "primary", "paragraph_id": "p1", "quote": "We used density functional theory (DFT) to compute total energies for MAPbI3 (CH3NH3PbI3)."},
+        {"name": "MAPbI3", "source_id": "secondary", "paragraph_id": "s1", "quote": "MAPbI3 films were deposited by spin coating."}
+      ],
+      "basis": "Both mentions identify the same chemical formula. This merges the chemical concept only, not the physical samples or conditions.",
+      "confidence": "high"
+    },
+    {
+      "id": "a002",
+      "decision": "merged",
+      "canonical_id": "n004",
+      "node_ids": ["n004"],
+      "candidates": [
+        {"name": "band-gap prediction", "source_id": "primary", "paragraph_id": "p2", "quote": "We evaluate the DFT-based method on band-gap prediction."},
+        {"name": "band-gap prediction", "source_id": "secondary", "paragraph_id": "s2", "quote": "A graph neural network (GNN) was evaluated on band-gap prediction."}
+      ],
+      "basis": "The same explicitly named prediction task; method instances and numerical outcomes remain separate.",
+      "confidence": "high"
+    },
+    {
+      "id": "a003",
+      "decision": "merged",
+      "canonical_id": "n005",
+      "node_ids": ["n005"],
+      "candidates": [
+        {"name": "mean absolute error", "source_id": "primary", "paragraph_id": "p3", "quote": "The DFT-based method achieves a mean absolute error (MAE) of 0.21 eV on band-gap prediction."},
+        {"name": "mean absolute error", "source_id": "secondary", "paragraph_id": "s3", "quote": "The GNN achieves a mean absolute error (MAE) of 0.18 eV on band-gap prediction."}
+      ],
+      "basis": "The same named metric definition; values remain source-specific in conditions and conclusions.",
+      "confidence": "high"
+    },
+    {
+      "id": "a004",
+      "decision": "kept_separate",
+      "canonical_id": null,
+      "node_ids": ["n006", "n007"],
+      "candidates": [
+        {"name": "MAPbI3 single crystal", "source_id": "primary", "paragraph_id": "p4", "quote": "We measured a MAPbI3 single crystal."},
+        {"name": "MAPbI3 films", "source_id": "secondary", "paragraph_id": "s1", "quote": "MAPbI3 films were deposited by spin coating."}
+      ],
+      "basis": "Same chemical but different physical sample forms and preparation contexts; merging would falsely identify the samples.",
+      "confidence": "high"
+    }
+  ]
+}

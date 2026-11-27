@@ -1,0 +1,7 @@
+{
+  "papers": [
+    {"source_id": "primary", "doi": "10.0000/synthetic-primary", "title": "Synthetic Primary Example", "authors": ["Alice Example"], "license": "CC-BY-4.0"},
+    {"source_id": "secondary", "doi": "10.0000/synthetic-secondary", "title": "Synthetic Secondary Example", "authors": ["Bob Example"], "license": "CC-BY-4.0"}
+  ],
+  "_note": "synthetic fixture for local validation only"
+}
