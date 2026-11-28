@@ -80,7 +80,8 @@ python3 /skills/weekly-skill/scripts/record_change.py \
   --detail "将 secondary 候选的证据与别名并入既有 primary 规范节点"
 ```
 
-每项至少包含 `action`、`target_id`、`detail`，对齐操作另附 `alignment_id`。success 必须提供该文件；
+每项至少包含 `action`、`target_id`、`detail`，对齐操作另附 `alignment_id`。可按阶段一次写入操作数组，
+不必为每个节点调用脚本。success 必须提供该文件；
 禁止把最终图的 `alignment.basis` 反推或复制成操作历史。非 success 可暂时使用带
 `record_origin=derived_from_current_graph` 的透明状态摘要。
 
@@ -150,6 +151,8 @@ python3 scripts/query_graph.py \
 - 证据冲突：各来源结论分别保留，冲突写入 `evidence_and_boundaries.conflicts`。
 - 查询无结果：返回 `count=0` 和范围说明，不伪造命中。
 - 脚本报错：保留错误，修复后重跑；校验失败不得作为成功结果。
+- 最终化失败：返回非零；若输出路径已有 partial/unable/refused 则保留，否则写入含具体错误的 partial。
+  若该路径残留旧 success，会将其降级为 partial，避免隐藏本轮失败。
 
 ## 8. 适用范围与维护
 

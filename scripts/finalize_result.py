@@ -164,6 +164,11 @@ def main():
 
     queries = query_payload.get("queries", []) if isinstance(query_payload, dict) else []
     errors = []
+    reserved = {"case_id", "status", "status_reason", "result",
+                "evidence_and_boundaries", "change_records", "sources"}
+    reserved_overrides = sorted(reserved.intersection(extra))
+    if reserved_overrides:
+        errors.append(f"--extra must not override core fields: {reserved_overrides}")
     if args.status == "success":
         if len(queries) < 3:
             errors.append("success requires at least 3 executed query records")
@@ -192,7 +197,7 @@ def main():
         "change_records": selected_changes,
         "sources": source_records(args.input, args.case, args.graph),
     }
-    result.update(extra)
+    result.update({key: value for key, value in extra.items() if key not in reserved})
 
     aliases = {
         "graph": graph, "knowledge_graph": graph,
@@ -221,7 +226,33 @@ def main():
                     schema_for_field(case, field), args.status_reason or "not completed"))
 
     if errors:
-        print(json.dumps({"ok": False, "errors": errors}, ensure_ascii=False, indent=2))
+        # Never leave a stale success at the requested output path. Preserve an
+        # existing honest non-success result; otherwise write a new partial one.
+        if os.path.exists(args.out):
+            try:
+                existing = load_json(args.out)
+            except (OSError, UnicodeError, json.JSONDecodeError):
+                existing = None
+            if (isinstance(existing, dict)
+                    and existing.get("status") in {"partial", "unable", "refused"}
+                    and existing.get("case_id") == result.get("case_id")):
+                print(json.dumps({"ok": False, "errors": errors,
+                                  "preserved_non_success_result": os.path.abspath(args.out)},
+                                 ensure_ascii=False, indent=2))
+                return 1
+        result["status"] = "partial"
+        result["status_reason"] = "; ".join(errors)
+        for field in ("unreported", "uncertain", "conflicts"):
+            if not isinstance(result["evidence_and_boundaries"].get(field), list):
+                result["evidence_and_boundaries"][field] = []
+        for field in fields:
+            if not value_at_path(result, field)[0]:
+                set_value_at_path(result, field, incomplete_placeholder(
+                    schema_for_field(case, field), result["status_reason"]))
+        dump_json(args.out, result)
+        print(json.dumps({"ok": False, "errors": errors,
+                          "partial_result_written": os.path.abspath(args.out)},
+                         ensure_ascii=False, indent=2))
         return 1
     dump_json(args.out, result)
     print(json.dumps({"ok": True, "out": os.path.abspath(args.out),
