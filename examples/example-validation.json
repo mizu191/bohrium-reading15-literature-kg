@@ -3,8 +3,16 @@
   "node_count": 9,
   "edge_count": 5,
   "alignment_count": 4,
+  "graph_sha256": "bd0bc31ba5c988de5dfda1725a9c19e7c836ff7182a33161d20c7dde58f4d3da",
+  "evidence_items_total": 25,
   "evidence_quotes_checked": 25,
   "exact_whitespace_quotes_checked": 25,
+  "content_checked_sources": [
+    "primary",
+    "secondary"
+  ],
+  "content_check_complete": true,
+  "verification_status": "complete",
   "errors": [],
   "warnings": []
 }

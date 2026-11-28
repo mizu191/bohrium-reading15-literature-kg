@@ -152,18 +152,34 @@ def main():
         print(json.dumps({"ok": False, "error": f"cannot read input: {exc}"},
                          ensure_ascii=False))
         return 2
+    if not isinstance(query_payload, dict):
+        query_payload = {"ok": False, "queries": []}
+    if evidence is not None and not isinstance(evidence, dict):
+        evidence = {"ok": False, "content_check_complete": False}
     if not isinstance(extra, dict) or not isinstance(boundaries, dict):
         print(json.dumps({"ok": False, "error": "--extra and --boundaries must be objects"},
                          ensure_ascii=False))
         return 1
-    if actual_changes is not None and (not isinstance(actual_changes, list)
-                                       or not all(isinstance(item, dict) for item in actual_changes)):
-        print(json.dumps({"ok": False, "error": "--changes must be an array of objects"},
-                         ensure_ascii=False))
-        return 1
+    change_errors = []
+    if actual_changes is not None and not isinstance(actual_changes, list):
+        change_errors.append("--changes must be an array of objects")
+        actual_changes = None
+    elif actual_changes is not None:
+        for index, record in enumerate(actual_changes):
+            if not isinstance(record, dict):
+                change_errors.append(f"change record {index} must be an object")
+                continue
+            for field in ("action", "target_id", "detail"):
+                if not isinstance(record.get(field), str) or not record.get(field).strip():
+                    change_errors.append(f"change record {index} requires nonempty '{field}'")
+            if record.get("action") in {"merge", "keep_separate", "undetermined", "alignment"}:
+                if not isinstance(record.get("alignment_id"), str) or not record.get("alignment_id").strip():
+                    change_errors.append(f"alignment change record {index} requires nonempty 'alignment_id'")
+    if change_errors:
+        actual_changes = None
 
     queries = query_payload.get("queries", []) if isinstance(query_payload, dict) else []
-    errors = []
+    errors = list(change_errors)
     reserved = {"case_id", "status", "status_reason", "result",
                 "evidence_and_boundaries", "change_records", "sources"}
     reserved_overrides = sorted(reserved.intersection(extra))
@@ -172,10 +188,19 @@ def main():
     if args.status == "success":
         if len(queries) < 3:
             errors.append("success requires at least 3 executed query records")
+        if query_payload.get("ok") is not True or query_payload.get("query_count") != len(queries):
+            errors.append("success requires a complete query-records payload from run_queries.py")
+        current_graph_sha256 = file_sha256(args.graph)
+        if query_payload.get("graph_sha256") != current_graph_sha256:
+            errors.append("query records do not match the current graph; rerun run_queries.py")
         if evidence is None:
             errors.append("success requires --evidence-report from validate_graph.py")
         elif evidence.get("ok") is not True:
             errors.append("success requires an evidence report with ok=true")
+        elif evidence.get("content_check_complete") is not True:
+            errors.append("success requires complete content verification for every source and evidence item")
+        elif evidence.get("graph_sha256") != current_graph_sha256:
+            errors.append("evidence report does not match the current graph; rerun validate_graph.py")
         if not actual_changes:
             errors.append("success requires --changes with actual construction/update operations")
     if args.status != "success" and not args.status_reason:

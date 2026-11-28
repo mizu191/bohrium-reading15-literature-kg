@@ -6,6 +6,7 @@ Usage:
 """
 
 import argparse
+import hashlib
 import json
 import sys
 
@@ -74,6 +75,14 @@ def value_at_path(result, path):
             return False, None
         value = value[part]
     return True, value
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def main():
@@ -166,12 +175,27 @@ def main():
     if status == "success":
         if evidence_report is None:
             errors.append("success requires --evidence-report with ok=true")
-        elif evidence_report.get("ok") is not True:
+        elif not isinstance(evidence_report, dict) or evidence_report.get("ok") is not True:
             errors.append("success requires evidence report with ok=true")
+        elif evidence_report.get("content_check_complete") is not True:
+            errors.append("success requires complete content verification for every source and evidence item")
+        elif args.graph and evidence_report.get("graph_sha256") != file_sha256(args.graph):
+            errors.append("evidence report does not match the current graph; rerun validate_graph.py")
 
     for field in ("sources", "change_records"):
         if not isinstance(result.get(field), list) or not result.get(field):
             errors.append(f"{field} must be a nonempty array")
+    if status == "success":
+        for index, record in enumerate(result.get("change_records", [])):
+            if not isinstance(record, dict):
+                errors.append(f"change record {index} must be an object")
+                continue
+            for field in ("action", "target_id", "detail"):
+                if not isinstance(record.get(field), str) or not record.get(field).strip():
+                    errors.append(f"change record {index} requires nonempty '{field}'")
+            if record.get("action") in {"merge", "keep_separate", "undetermined", "alignment"}:
+                if not isinstance(record.get("alignment_id"), str) or not record.get("alignment_id").strip():
+                    errors.append(f"alignment change record {index} requires nonempty 'alignment_id'")
     if status == "success" and any(isinstance(item, dict)
                                    and item.get("record_origin") == "derived_from_current_graph"
                                    for item in result.get("change_records", [])):

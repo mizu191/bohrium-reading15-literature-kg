@@ -77,8 +77,9 @@ python3 /skills/weekly-skill/scripts/validate_graph.py \
 cp /app/work/graph.json /app/output/graph.json
 ```
 
-校验器检查结构、ID、端点、条件、对齐一致性，并逐条核对段落 ID 与引文。材料未被识别时，
-报告必须明确说明未覆盖的内容核验范围。
+校验器检查结构、ID、端点、条件、对齐一致性，并逐条核对段落 ID 与引文。success 要求报告
+`content_check_complete=true`，即所有声明来源均已识别且全部证据项完成内容核验；仅结构 `ok=true`
+不够。材料未被识别时，报告必须明确说明未覆盖范围。
 
 根据 `task.md` 的真实问题执行至少三个查询。默认计划选择实际图中的主要实体、主要关系和
 跨篇记录；需要特定名称、路径或邻域时，复制 `templates/query-plan.json` 修改后传入 `--plan`：
@@ -89,7 +90,8 @@ python3 /skills/weekly-skill/scripts/run_queries.py \
   --records /app/work/query-records.json
 ```
 
-每次实际返回均含答案、结果子图、证据和 `undetermined`。计划不等于执行结果，任一失败会非零退出。
+每次实际返回均含答案、结果子图、证据和 `undetermined`。查询记录绑定当前图谱 SHA-256；
+图谱任何修改后都必须重跑查询，旧记录不能装入新结果。计划不等于执行结果，任一失败会非零退出。
 
 把未报告、不确定、冲突写入 `/app/work/boundaries.json`（模板在 `templates/boundaries.json`），
 然后组装并检查：
@@ -110,8 +112,8 @@ python3 /skills/weekly-skill/scripts/check_result.py \
 ```
 
 契约字段优先：字段列表填写在顶层；JSON Schema/嵌套模板按声明路径填写。案例特有字段用
-`--extra /app/work/extra.json` 提供，不编造同义字段。success 必须有至少三个真实查询、
-有效证据报告、一致的内嵌图和实际操作记录。最终化失败会返回非零，并保留已有非 success 结果，
+`--extra /app/work/extra.json` 提供，不编造同义字段。success 必须有至少三个与当前图哈希匹配的真实查询、
+与当前图哈希匹配且内容覆盖完整的核验报告、一致的内嵌图和实际操作记录。最终化失败会返回非零，并保留已有非 success 结果，
 或把可能陈旧的 success 降级为含具体错误的 partial；修复后必须重跑两个检查脚本。
 
 状态含义：`success`=全部完成；`partial`=部分完成并说明缺口；`unable`=无可用结果；

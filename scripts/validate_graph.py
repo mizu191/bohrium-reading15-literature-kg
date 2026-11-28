@@ -11,6 +11,7 @@ explicitly warns that verbatim evidence was not checked.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -56,6 +57,14 @@ def evidence_key(item):
             normalize_space(item.get("quote", "")))
 
 
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--graph", required=True)
@@ -73,6 +82,7 @@ def main():
         return 2
 
     errors, warnings = [], []
+    graph_sha256 = file_sha256(args.graph)
     evidence_checked = 0
     exact_evidence_checked = 0
     if not isinstance(graph, dict):
@@ -302,6 +312,17 @@ def main():
                     errors.append(f"alignment {alignment_id} candidate {index} name not linked to retained node_ids")
 
     # Verify exact paragraph IDs and verbatim quotes when actual materials exist.
+    evidence_items_total = 0
+    for node in nodes:
+        if isinstance(node, dict) and isinstance(node.get("evidence"), list):
+            evidence_items_total += len(node["evidence"])
+    for edge in edges:
+        if isinstance(edge, dict) and isinstance(edge.get("evidence"), list):
+            evidence_items_total += len(edge["evidence"])
+    for record in alignment:
+        if isinstance(record, dict) and isinstance(record.get("candidates"), list):
+            evidence_items_total += len(record["candidates"])
+
     material_paths = {
         "primary": args.primary_material,
         "secondary": args.secondary_material,
@@ -386,13 +407,28 @@ def main():
         if isinstance(node, dict) and node.get("confidence") == "low":
             warnings.append(f"low-confidence node {node.get('id')} ({node.get('name')})")
 
+    content_check_complete = (bool(evidence_items_total)
+                              and bool(declared_sources)
+                              and set(paragraph_maps) == declared_sources
+                              and evidence_checked == evidence_items_total)
+    if declared_sources and set(paragraph_maps) != declared_sources:
+        missing = sorted(declared_sources - set(paragraph_maps))
+        warnings.append(f"content verification incomplete; sources without recognized paragraphs: {missing}")
+    if evidence_checked != evidence_items_total:
+        warnings.append(f"only {evidence_checked}/{evidence_items_total} evidence items reached content verification")
+
     report = {
         "ok": not errors,
         "node_count": len(nodes),
         "edge_count": len(edges),
         "alignment_count": len(alignment),
+        "graph_sha256": graph_sha256,
+        "evidence_items_total": evidence_items_total,
         "evidence_quotes_checked": evidence_checked,
         "exact_whitespace_quotes_checked": exact_evidence_checked,
+        "content_checked_sources": sorted(paragraph_maps),
+        "content_check_complete": content_check_complete,
+        "verification_status": "complete" if content_check_complete else "incomplete",
         "errors": errors,
         "warnings": warnings,
     }

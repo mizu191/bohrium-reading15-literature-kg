@@ -91,13 +91,13 @@ python3 /skills/weekly-skill/scripts/record_change.py \
 | --- | --- | --- |
 | 输入识别 | `inspect_corpus.py` 盘点真实文件与段落 ID | 不把未识别的 JSON 结构误判为空论文 |
 | 实体抽取 | 六类受控实体；区分化学概念、物理样品、模型实例和数值结论 | 不凭常识补对象 |
-| 证据绑定 | 每条证据含 `source_id + paragraph_id + quote`；节点另含 `mention_type` | 可回到单篇单段逐字核对 |
+| 证据绑定 | 每条证据含 `source_id + paragraph_id + quote`；节点另含 `mention_type` | success 要求 `content_check_complete=true`，覆盖所有来源和全部证据项 |
 | 关系抽取 | 八类受控关系、端点类型、方向和 `condition`；直接/间接证据分级 | 不把共现、转述或推测当直接证据 |
 | 跨篇对齐 | `merged / kept_separate / undetermined`；合并后只留规范节点并折叠全部来源 | 无重复节点，也不误并不同对象 |
 | 增量更新 | primary 编号稳定，secondary 只追加或向既有规范节点补证据 | 新增、合并、冲突有记录 |
-| 查询 | `run_queries.py` 批量真实执行；nodes/edges/cross-paper/neighbors/path | 返回答案、结果子图、去重证据和无法确定项，保存实际命令 |
-| 结果组装 | `finalize_result.py` 对照 output_contract，记录实际文件 SHA-256 | 缺字段、少查询、缺实际变更记录或缺有效证据报告时不得标 success；partial 也保留全字段 |
-| 输出检查 | `check_result.py` 对照 case.json，并可比对独立图与内嵌图 | 防止漏字段、错 case_id、图不一致和伪造查询记录 |
+| 查询 | `run_queries.py` 批量真实执行；nodes/edges/cross-paper/neighbors/path | 返回答案、子图与证据；记录绑定图谱 SHA-256，图修改后必须重跑 |
+| 结果组装 | `finalize_result.py` 对照 output_contract，记录实际文件 SHA-256 | 缺字段、旧查询、缺实际变更记录或内容核验不完整时不得标 success；partial 也保留全字段 |
+| 输出检查 | `check_result.py` 对照 case.json，并比对独立图、内嵌图及证据报告哈希 | 防止漏字段、错 case_id、旧证据报告和伪造查询记录 |
 
 ## 5. 查询接口
 

@@ -7,6 +7,7 @@ Without --plan, three non-fabricated queries are derived from the actual graph.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import shlex
@@ -15,6 +16,14 @@ import sys
 from collections import Counter
 
 from kg_common import dump_json, load_json
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def default_plan(graph):
@@ -66,6 +75,7 @@ def main():
         print(json.dumps({"ok": False, "error": "query plan must contain at least 3 items"},
                          ensure_ascii=False))
         return 1
+    graph_sha256 = file_sha256(args.graph)
 
     os.makedirs(args.out_dir, exist_ok=True)
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "query_graph.py")
@@ -102,9 +112,15 @@ def main():
         })
 
     records_path = args.records or os.path.join(args.out_dir, "query-records.json")
-    payload = {"ok": True, "query_count": len(records), "queries": records}
+    if file_sha256(args.graph) != graph_sha256:
+        print(json.dumps({"ok": False, "error": "graph changed during query execution; rerun all queries"},
+                         ensure_ascii=False))
+        return 1
+    payload = {"ok": True, "query_count": len(records), "graph_sha256": graph_sha256,
+               "queries": records}
     dump_json(records_path, payload)
     print(json.dumps({"ok": True, "query_count": len(records),
+                      "graph_sha256": graph_sha256,
                       "records": os.path.abspath(records_path),
                       "counts": [record["output"].get("count") for record in records]},
                      ensure_ascii=False, indent=2))
