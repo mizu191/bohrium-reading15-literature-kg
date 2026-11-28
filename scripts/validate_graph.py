@@ -13,6 +13,7 @@ explicitly warns that verbatim evidence was not checked.
 import argparse
 import json
 import os
+import re
 import sys
 
 from kg_common import (dump_json, extract_paragraph_report, find_named_file,
@@ -45,6 +46,9 @@ ALIGN_REQUIRED = ["id", "decision", "canonical_id", "node_ids",
 EVIDENCE_REQUIRED = ["source_id", "paragraph_id", "quote"]
 MATERIAL_FILES = {"primary": "primary-material.json",
                   "secondary": "secondary-material.json"}
+ID_PATTERNS = {"node": re.compile(r"^n[0-9]{3,}$"),
+               "edge": re.compile(r"^e[0-9]{3,}$"),
+               "alignment": re.compile(r"^a[0-9]{3,}$")}
 
 
 def evidence_key(item):
@@ -70,6 +74,7 @@ def main():
 
     errors, warnings = [], []
     evidence_checked = 0
+    exact_evidence_checked = 0
     if not isinstance(graph, dict):
         report = {"ok": False, "errors": ["graph root must be an object"], "warnings": []}
         print(json.dumps(report, ensure_ascii=False))
@@ -84,6 +89,8 @@ def main():
     if not isinstance(papers, list) or not papers:
         errors.append("papers must be a nonempty array")
         papers = []
+    elif len(papers) > 2:
+        errors.append("papers must contain at most primary and secondary")
     if not isinstance(nodes, list):
         errors.append("nodes must be an array")
         nodes = []
@@ -146,6 +153,8 @@ def main():
         if not isinstance(node_id, str) or not node_id:
             errors.append("node missing id")
             continue
+        if not ID_PATTERNS["node"].fullmatch(node_id):
+            errors.append(f"node id '{node_id}' must match n followed by at least 3 digits")
         if node_id in node_by_id:
             errors.append(f"duplicate node id: {node_id}")
         node_by_id[node_id] = node
@@ -155,6 +164,12 @@ def main():
             errors.append(f"node {node_id} has empty name")
         if not isinstance(node.get("aliases"), list):
             errors.append(f"node {node_id} aliases must be an array")
+        else:
+            folded = [str(alias).casefold() for alias in node.get("aliases", [])]
+            if len(folded) != len(set(folded)):
+                warnings.append(f"node {node_id} contains duplicate aliases")
+            if node.get("name", "").casefold() in folded:
+                warnings.append(f"node {node_id} repeats its canonical name in aliases")
         if node.get("confidence") not in CONFIDENCE:
             errors.append(f"node {node_id} invalid confidence '{node.get('confidence')}'")
         check_evidence(f"node {node_id}", node.get("evidence"), require_mention=True)
@@ -171,6 +186,8 @@ def main():
         if not isinstance(edge_id, str) or not edge_id:
             errors.append("edge missing id")
             continue
+        if not ID_PATTERNS["edge"].fullmatch(edge_id):
+            errors.append(f"edge id '{edge_id}' must match e followed by at least 3 digits")
         if edge_id in edge_ids:
             errors.append(f"duplicate edge id: {edge_id}")
         edge_ids.add(edge_id)
@@ -194,6 +211,8 @@ def main():
                     f"{actual_subject} -> {actual_object}")
         if relation in CONDITION_REQUIRED and not edge.get("condition"):
             errors.append(f"edge {edge_id} {relation} requires a nonempty condition")
+        if relation == "achieves" and edge.get("condition") and not re.search(r"[0-9]", str(edge["condition"])):
+            errors.append(f"edge {edge_id} achieves condition must retain the original numeric result")
         if edge.get("evidence_strength") not in EVIDENCE_STRENGTH:
             errors.append(f"edge {edge_id} invalid evidence_strength")
         if edge.get("confidence") not in CONFIDENCE:
@@ -212,6 +231,8 @@ def main():
         if not isinstance(alignment_id, str) or not alignment_id:
             errors.append("alignment missing id")
             continue
+        if not ID_PATTERNS["alignment"].fullmatch(alignment_id):
+            errors.append(f"alignment id '{alignment_id}' must match a followed by at least 3 digits")
         if alignment_id in alignment_ids:
             errors.append(f"duplicate alignment id: {alignment_id}")
         alignment_ids.add(alignment_id)
@@ -233,6 +254,10 @@ def main():
             if not isinstance(candidate, dict) or not candidate.get("name"):
                 errors.append(f"alignment {alignment_id} candidate {index} missing name")
             check_evidence(f"alignment {alignment_id} candidate {index}", [candidate])
+        candidate_sources = {candidate.get("source_id") for candidate in candidates
+                             if isinstance(candidate, dict)}
+        if len(candidate_sources) < 2:
+            warnings.append(f"alignment {alignment_id} candidates do not span two papers")
         if not record.get("basis"):
             errors.append(f"alignment {alignment_id} missing basis")
         if record.get("confidence") not in CONFIDENCE:
@@ -265,6 +290,16 @@ def main():
                 errors.append(f"alignment {alignment_id} non-merged canonical_id must be null")
             if len(node_ids) < 2:
                 errors.append(f"alignment {alignment_id} non-merged node_ids needs at least two nodes")
+            retained_names = set()
+            for node_id in node_ids:
+                if node_id in node_by_id:
+                    retained = node_by_id[node_id]
+                    retained_names.add(str(retained.get("name", "")).casefold())
+                    retained_names.update(str(alias).casefold()
+                                          for alias in retained.get("aliases", []))
+            for index, candidate in enumerate(candidates):
+                if str(candidate.get("name", "")).casefold() not in retained_names:
+                    errors.append(f"alignment {alignment_id} candidate {index} name not linked to retained node_ids")
 
     # Verify exact paragraph IDs and verbatim quotes when actual materials exist.
     material_paths = {
@@ -294,7 +329,7 @@ def main():
         warnings.append("verbatim evidence check not run; provide --input or material paths")
 
     def verify_quote(owner, item):
-        nonlocal evidence_checked
+        nonlocal evidence_checked, exact_evidence_checked
         source_id = item.get("source_id")
         paragraph_id = item.get("paragraph_id")
         quote = item.get("quote")
@@ -312,7 +347,11 @@ def main():
                 errors.append(f"{owner} paragraph_id '{paragraph_id}' not found in {source_id} material")
                 return
         evidence_checked += 1
-        if normalize_space(quote) not in normalize_space(text):
+        if quote in text:
+            exact_evidence_checked += 1
+        elif normalize_space(quote) in normalize_space(text):
+            warnings.append(f"{owner} quote matches only after whitespace normalization; prefer exact source whitespace")
+        else:
             errors.append(f"{owner} quote is not a verbatim substring of {source_id}:{paragraph_id}")
 
     for node in nodes:
@@ -353,6 +392,7 @@ def main():
         "edge_count": len(edges),
         "alignment_count": len(alignment),
         "evidence_quotes_checked": evidence_checked,
+        "exact_whitespace_quotes_checked": exact_evidence_checked,
         "errors": errors,
         "warnings": warnings,
     }

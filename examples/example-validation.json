@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "node_count": 9,
+  "edge_count": 5,
+  "alignment_count": 4,
+  "evidence_quotes_checked": 25,
+  "exact_whitespace_quotes_checked": 25,
+  "errors": [],
+  "warnings": []
+}

@@ -23,6 +23,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, help="input file or directory")
     parser.add_argument("--out", required=True, help="output index JSON")
+    parser.add_argument("--export-dir", help="write source-tagged plain text and paragraph JSON here")
     args = parser.parse_args()
 
     if not os.path.exists(args.input):
@@ -57,6 +58,22 @@ def main():
                     "duplicate_id_conflicts": conflicts,
                     "nonempty": bool(paragraphs),
                 })
+                if args.export_dir:
+                    os.makedirs(args.export_dir, exist_ok=True)
+                    text_path = os.path.join(args.export_dir, source_id + ".txt")
+                    json_path = os.path.join(args.export_dir, source_id + "-paragraphs.json")
+                    with open(text_path, "w", encoding="utf-8", newline="\n") as handle:
+                        handle.write(f"source_id: {source_id}\nsource_file: {os.path.abspath(path)}\n\n")
+                        for paragraph_id, text in paragraphs.items():
+                            handle.write(f"[{paragraph_id}] {text}\n\n")
+                    dump_json(json_path, {
+                        "source_id": source_id,
+                        "source_file": os.path.abspath(path),
+                        "paragraphs": [{"paragraph_id": paragraph_id, "text": text}
+                                       for paragraph_id, text in paragraphs.items()],
+                    })
+                    entry["exported_text"] = os.path.abspath(text_path)
+                    entry["exported_paragraphs"] = os.path.abspath(json_path)
                 if not paragraphs:
                     report["warnings"].append(
                         f"no paragraph-like objects found in {filename}; inspect its actual JSON shape")

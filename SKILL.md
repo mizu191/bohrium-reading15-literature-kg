@@ -21,6 +21,19 @@ description: 从科研论文中抽取实体与关系、逐条绑定原文证据�
    `output_contract` 要求的全部字段；字段名不自行改写。
 6. **尽早保存部分结果**。完成输入识别后先写一个诚实的 partial result，再逐步补全，避免预算耗尽无交付。
 
+识别输入后，将已确认的论文元数据写入 `/app/work/graph.json`（此时 `nodes/edges/alignment`
+可以为空），立即生成字段齐全的部分结果；后续由成功结果覆盖它：
+
+```bash
+python3 /skills/weekly-skill/scripts/finalize_result.py \
+  --case /input/case.json --graph /app/work/graph.json --input /input \
+  --status partial --status-reason "抽取与证据核验尚在进行；当前结果未完成" \
+  --out /app/output/result.json
+```
+
+非 success 状态下，脚本会为尚未完成的契约字段保留空数组、空对象或原因文本，不伪造内容；
+success 状态则禁止缺字段、缺查询、缺实际变更记录、缺证据报告或证据校验失败。
+
 ## 1. 资源定位与输入盘点
 
 脚本从**已加载 Skill 目录**解析，不从当前工作目录猜测。评测环境的固定路径为
@@ -29,7 +42,8 @@ description: 从科研论文中抽取实体与关系、逐条绑定原文证据�
 ```bash
 mkdir -p /app/work /app/output
 python3 /skills/weekly-skill/scripts/inspect_corpus.py \
-  --input /input --out /app/work/corpus-index.json
+  --input /input --out /app/work/corpus-index.json \
+  --export-dir /app/work/corpus
 ```
 
 随后读取实际文件，而不是依据文件名猜内容：
@@ -43,8 +57,9 @@ python3 /skills/weekly-skill/scripts/inspect_corpus.py \
 6. 可选 `secondary-publisher.xml`：仅用于核对第二篇线性化公式/上下标，不补充未提供的数据。
 
 用 manifest 与实际材料建立 `primary`/`secondary` 映射。DOI/title/authors 属于哪篇就标哪篇，
-不得把第一篇元数据套到第二篇。若盘点脚本没有识别出段落，立即查看真实 JSON 结构并调整阅读方式，
-不得把“未识别”当作“论文为空”。
+不得把第一篇元数据套到第二篇。优先阅读导出的 `/app/work/corpus/primary.txt` 与
+`secondary.txt`；每行前的 `[段落ID]` 是证据定位，正文保持原材料文本。若盘点脚本没有识别出段落，
+立即查看真实 JSON 结构并调整阅读方式，不得把“未识别”当作“论文为空”。
 
 ## 2. 图谱 schema v2.0
 
@@ -167,6 +182,16 @@ python3 /skills/weekly-skill/scripts/inspect_corpus.py \
 - secondary 的新增、合并、冲突和无法判断全部写入 `alignment` 与 `change_records`。
 - 合并且证据冲突时不删除任何一方；冲突写入 `evidence_and_boundaries.conflicts`。
 
+操作发生时用 `record_change.py` 同步追加 `/app/work/change-records.json`，每项含 `action`、
+`target_id`、`detail`，合并/分离/未决项另写 `alignment_id`。该文件记录实际操作，不得由最终图
+反推或复制 `alignment.basis` 冒充。例如：
+
+```bash
+python3 /skills/weekly-skill/scripts/record_change.py \
+  --file /app/work/change-records.json --action add_node --target-id n010 \
+  --source-id secondary --detail "从 secondary 的指定段落新增方法实例"
+```
+
 ## 4. 结构与逐字证据校验
 
 把图先保存到 `/app/work/graph.json`，再运行：
@@ -189,24 +214,21 @@ cp /app/work/graph.json /app/output/graph.json
 
 ## 5. 实际执行至少 3 个查询
 
-按案例真实问题选择查询，不机械地制造空查询。常用组合：实体检索、关系检索、跨篇检索。
-每个结果必须返回完整子图/证据及 `undetermined`；无结果也如实保存，不伪造命中。
+按案例真实问题选择查询，不机械地制造空查询。默认批处理会从实际图中选择主要实体类型、
+主要关系类型并执行跨篇检索；也可用 `templates/query-plan.json` 复制出查询计划后修改。
+每个返回均含确定性自然语言答案、完整结果子图、去重证据及 `undetermined`；无结果也如实保存。
 
 ```bash
-python3 /skills/weekly-skill/scripts/query_graph.py \
-  --graph /app/output/graph.json --query nodes --type method \
-  --out /app/output/query-1.json
-python3 /skills/weekly-skill/scripts/query_graph.py \
-  --graph /app/output/graph.json --query edges --type evaluates \
-  --out /app/output/query-2.json
-python3 /skills/weekly-skill/scripts/query_graph.py \
-  --graph /app/output/graph.json --query cross-paper \
-  --out /app/output/query-3.json
+python3 /skills/weekly-skill/scripts/run_queries.py \
+  --graph /app/output/graph.json --out-dir /app/output \
+  --records /app/work/query-records.json
+# 若按案例定制查询：追加 --plan /app/work/query-plan.json
 ```
 
-还支持 `--name` 按名称/别名检索、`neighbors --node n001`、`path --from n001 --to n005`、
-`--source-id primary|secondary`。将每个实际返回的完整 JSON 写进 `result.json` 对应查询的
-`output`，并保存实际命令、自然语言答案和无法确定项。
+`run_queries.py` 会实际调用 `query_graph.py` 至少 3 次，任一失败即非零退出，并把实际命令、
+完整输出、答案和无法确定项写入 `query-records.json`。不要把计划中的查询写成已执行结果。
+单条调试仍可使用 `query_graph.py`，支持 `--name`、`--source-id`、`neighbors --node n001`、
+`path --from n001 --to n005`；通过 `--out` 保存完整 JSON。
 
 ## 6. 输出 result.json
 
@@ -236,11 +258,31 @@ python3 /skills/weekly-skill/scripts/query_graph.py \
    超出材料范围或需拒答为 `refused`。非 success 必须有 `status_reason`。
 5. 不编造 benchmark 分数、运行状态、软件版本或科学数据。
 
+将未报告、不确定和源内冲突写入 `/app/work/boundaries.json`（格式见
+`templates/boundaries.json`），再自动组装结果与实际来源哈希：
+
+```bash
+python3 /skills/weekly-skill/scripts/finalize_result.py \
+  --case /input/case.json --graph /app/output/graph.json --input /input \
+  --queries /app/work/query-records.json \
+  --boundaries /app/work/boundaries.json \
+  --changes /app/work/change-records.json \
+  --evidence-report /app/output/evidence-validation.json \
+  --out /app/output/result.json
+```
+
+脚本只自动填充已知字段及别名；案例特有字段必须通过 `--extra /app/work/extra.json` 显式提供。
+success 下缺字段、缺实际 `--changes`、缺查询或缺有效证据报告都会失败。partial/unable/refused
+下允许查询不足三项；若尚无操作记录，只写入明确标记 `derived_from_current_graph` 的状态摘要，
+并保留具体原因和字段占位。
+
 最后运行输出契约检查：
 
 ```bash
 python3 /skills/weekly-skill/scripts/check_result.py \
   --case /input/case.json --result /app/output/result.json \
+  --graph /app/output/graph.json \
+  --evidence-report /app/output/evidence-validation.json \
   --report /app/output/result-validation.json
 ```
 
@@ -276,9 +318,15 @@ python3 /skills/weekly-skill/scripts/check_result.py \
 - `references/graph-schema.json`：schema v2.0。
 - `references/taxonomy.md`：实体、关系、证据和对齐的受控定义。
 - `scripts/kg_common.py`：语料与文本处理共享函数。
-- `scripts/inspect_corpus.py`：盘点真实输入和段落 ID。
+- `scripts/inspect_corpus.py`：盘点真实输入和段落 ID，并导出带 source 标签的阅读文本。
 - `scripts/validate_graph.py`：结构校验与逐字证据核验。
-- `scripts/query_graph.py`：确定性查询。
-- `scripts/check_result.py`：输出契约与任务不变量检查。
+- `scripts/query_graph.py`：单条确定性查询，返回结果子图、证据和答案。
+- `scripts/run_queries.py`：批量实际执行至少 3 个查询并保存完整记录。
+- `scripts/record_change.py`：在操作发生时追加实际变更记录。
+- `scripts/finalize_result.py`：按 output_contract 组装结果、来源哈希和变更记录。
+- `scripts/check_result.py`：输出契约、图一致性与任务不变量检查。
 - `templates/result-template.json`：默认结果模板。
+- `templates/query-plan.json`：可修改的真实查询计划。
+- `templates/boundaries.json`：未报告、不确定与冲突记录模板。
+- `templates/change-records.json`：实际操作记录数组，执行时逐步填写。
 - `examples/`：**合成示意**输入、图谱与查询示例，只用于本地验证，不是正式案例答案。

@@ -1,0 +1,19 @@
+[
+  {
+    "id": "q1",
+    "kind": "nodes",
+    "type": "method",
+    "intent": "检索方法实体及其逐字证据"
+  },
+  {
+    "id": "q2",
+    "kind": "edges",
+    "type": "evaluates",
+    "intent": "检索评估关系、方向、条件及证据"
+  },
+  {
+    "id": "q3",
+    "kind": "cross-paper",
+    "intent": "核查跨篇合并、保留分离和无法判断记录"
+  }
+]

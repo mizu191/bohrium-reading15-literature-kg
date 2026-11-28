@@ -67,16 +67,29 @@ def locate_queries(result):
     return None
 
 
+def value_at_path(result, path):
+    value = result
+    for part in str(path).split("."):
+        if not isinstance(value, dict) or part not in value:
+            return False, None
+        value = value[part]
+    return True, value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", required=True)
     parser.add_argument("--result", required=True)
+    parser.add_argument("--graph", help="require the result-embedded graph to equal this file")
+    parser.add_argument("--evidence-report", help="success requires this validation report to be ok")
     parser.add_argument("--report")
     args = parser.parse_args()
 
     try:
         case = load_json(args.case)
         result = load_json(args.result)
+        graph = load_json(args.graph) if args.graph else None
+        evidence_report = load_json(args.evidence_report) if args.evidence_report else None
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         print(json.dumps({"ok": False, "error": f"cannot read input: {exc}"},
                          ensure_ascii=False))
@@ -97,10 +110,13 @@ def main():
     if not fields:
         warnings.append("no machine-readable output_contract fields detected; inspect case.json manually")
     for field in fields:
-        if field not in result:
+        present, value = value_at_path(result, field)
+        if not present:
             errors.append(f"missing output_contract field '{field}' from {contract_key}")
-        elif result[field] is None or result[field] == "":
+        elif value is None or value == "":
             errors.append(f"output_contract field '{field}' is null/empty")
+        elif field in {"result", "graph", "knowledge_graph"} and value == {}:
+            errors.append(f"output_contract field '{field}' must not be an empty object")
 
     status = result.get("status")
     if status not in STATUSES:
@@ -110,24 +126,56 @@ def main():
 
     queries = locate_queries(result)
     if queries is None:
-        errors.append("queries array not found at result.queries or result.result.queries")
+        message = "queries array not found at result.queries or result.result.queries"
+        if status == "success":
+            errors.append(message)
+        else:
+            warnings.append(message)
     else:
         executed = [query for query in queries if isinstance(query, dict)
                     and query.get("command")
                     and isinstance(query.get("output"), dict)
                     and query["output"].get("ok") is True]
         if len(executed) < 3:
-            errors.append(f"at least 3 executed queries required; found {len(executed)}")
+            message = f"at least 3 executed queries required for success; found {len(executed)}"
+            if status == "success":
+                errors.append(message)
+            else:
+                warnings.append(message)
         for index, query in enumerate(queries):
             if not isinstance(query, dict):
                 errors.append(f"query {index} must be an object")
                 continue
             if "undetermined" not in query:
                 warnings.append(f"query {index} lacks undetermined array")
+            if isinstance(query.get("output"), dict):
+                output = query["output"]
+                if output.get("ok") is True and "answer" not in output:
+                    warnings.append(f"query {index} output lacks deterministic answer")
+                if output.get("ok") is True and "subgraph" not in output:
+                    warnings.append(f"query {index} output lacks result subgraph")
+
+    if graph is not None:
+        embedded = result.get("graph")
+        if embedded is None and isinstance(result.get("result"), dict):
+            embedded = result["result"].get("graph")
+        if embedded != graph:
+            errors.append("embedded graph does not exactly match --graph")
+    elif status == "success":
+        errors.append("success requires --graph for exact graph consistency checking")
+    if status == "success":
+        if evidence_report is None:
+            errors.append("success requires --evidence-report with ok=true")
+        elif evidence_report.get("ok") is not True:
+            errors.append("success requires evidence report with ok=true")
 
     for field in ("sources", "change_records"):
         if not isinstance(result.get(field), list) or not result.get(field):
             errors.append(f"{field} must be a nonempty array")
+    if status == "success" and any(isinstance(item, dict)
+                                   and item.get("record_origin") == "derived_from_current_graph"
+                                   for item in result.get("change_records", [])):
+        errors.append("success change_records must be actual operations, not derived current-state snapshots")
     boundaries = result.get("evidence_and_boundaries")
     if not isinstance(boundaries, dict):
         errors.append("evidence_and_boundaries object is required")

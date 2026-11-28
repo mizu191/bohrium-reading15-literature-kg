@@ -15,7 +15,7 @@ Add --out result.json to save the exact returned JSON. No third-party packages.
 import argparse
 import json
 import sys
-from collections import deque
+from collections import Counter, deque
 
 from kg_common import dump_json, load_json
 
@@ -54,7 +54,72 @@ def compact_edge(edge, index):
     }
 
 
+def attach_subgraph(result, graph, node_ids, selected_edges=None):
+    """Attach an inspectable result subgraph and deduplicated supporting evidence."""
+    index = node_index(graph)
+    node_ids = [node_id for node_id in dict.fromkeys(node_ids) if node_id in index]
+    node_set = set(node_ids)
+    if selected_edges is None:
+        selected_edges = [edge for edge in graph.get("edges", [])
+                          if edge.get("subject") in node_set and edge.get("object") in node_set]
+    edge_ids = {edge.get("id") for edge in selected_edges}
+    for edge in selected_edges:
+        for endpoint in (edge.get("subject"), edge.get("object")):
+            if endpoint in index and endpoint not in node_set:
+                node_ids.append(endpoint)
+                node_set.add(endpoint)
+    evidence = []
+    seen = set()
+    for owner in [index[node_id] for node_id in node_ids] + list(selected_edges):
+        for item in owner.get("evidence", []):
+            if not isinstance(item, dict):
+                continue
+            key = (item.get("source_id"), item.get("paragraph_id"),
+                   item.get("quote"), item.get("mention_type"))
+            if key not in seen:
+                seen.add(key)
+                evidence.append(item)
+    result["subgraph"] = {
+        "nodes": [index[node_id] for node_id in node_ids],
+        "edges": [edge for edge in graph.get("edges", []) if edge.get("id") in edge_ids],
+    }
+    result["evidence"] = evidence
+    return result
+
+
+def derive_answer(result):
+    kind = result.get("query", {}).get("kind")
+    count = result.get("count", 0)
+    if kind == "nodes":
+        names = [node.get("name") for node in result.get("nodes", [])]
+        suffix = "、".join(names[:8]) + ("等" if len(names) > 8 else "")
+        return f"命中 {count} 个实体节点" + (f"：{suffix}。" if names else "。") + "完整证据见 evidence 与 subgraph。"
+    if kind == "edges":
+        descriptions = []
+        for edge in result.get("edges", [])[:8]:
+            subject = (edge.get("subject_node") or {}).get("name", edge.get("subject"))
+            object_name = (edge.get("object_node") or {}).get("name", edge.get("object"))
+            descriptions.append(f"{subject} —{edge.get('type')}→ {object_name}")
+        suffix = "；".join(descriptions) + ("等" if len(result.get("edges", [])) > 8 else "")
+        return f"命中 {count} 条关系" + (f"：{suffix}。" if descriptions else "。") + "方向、条件和证据均未改写。"
+    if kind == "cross-paper":
+        decisions = Counter(record.get("decision") for record in result.get("alignment", []))
+        return (f"发现 {count} 个具有跨篇证据的共享节点；对齐记录中 merged={decisions.get('merged', 0)}、"
+                f"kept_separate={decisions.get('kept_separate', 0)}、"
+                f"undetermined={decisions.get('undetermined', 0)}。不同对象和未决项未被强制合并。")
+    if kind == "neighbors":
+        center = result.get("center", {}).get("name", result.get("query", {}).get("node"))
+        return f"节点 {center} 命中 {count} 个邻居；相连边及其证据已完整返回。"
+    if kind == "path":
+        if result.get("found"):
+            return "找到路径：" + " → ".join(node.get("name", node.get("id", ""))
+                                             for node in result.get("path_nodes", [])) + "。"
+        return "当前图中未找到路径；不补造中间关系。"
+    return "查询已执行；结果、证据和无法确定项见结构化输出。"
+
+
 def finalize(result, out=None):
+    result["answer"] = derive_answer(result)
     result["ok"] = True
     if "count" in result and result["count"] == 0:
         result.setdefault("undetermined", []).append(
@@ -78,12 +143,13 @@ def query_nodes(graph, args):
         if needle and not any(needle in name.casefold() for name in names):
             continue
         hits.append(node)
-    return {
+    result = {
         "query": {"kind": "nodes", "type": args.ntype,
                   "source_id": args.source_id, "name": args.name},
         "count": len(hits),
         "nodes": hits,
     }
+    return attach_subgraph(result, graph, [node.get("id") for node in hits])
 
 
 def query_edges(graph, args):
@@ -99,12 +165,14 @@ def query_edges(graph, args):
         if args.node and args.node not in {edge.get("subject"), edge.get("object")}:
             continue
         hits.append(edge)
-    return {
+    result = {
         "query": {"kind": "edges", "type": args.ntype,
                   "source_id": args.source_id, "node": args.node},
         "count": len(hits),
         "edges": [compact_edge(edge, index) for edge in hits],
     }
+    node_ids = [endpoint for edge in hits for endpoint in (edge.get("subject"), edge.get("object"))]
+    return attach_subgraph(result, graph, node_ids, hits)
 
 
 def query_cross_paper(graph):
@@ -116,7 +184,7 @@ def query_cross_paper(graph):
                    if isinstance(item, dict)}
         if len(sources) >= 2:
             relevant_alignment.append(record)
-    return {
+    result = {
         "query": {"kind": "cross-paper"},
         "count": len(shared),
         "shared_nodes": [compact_node(node) for node in shared],
@@ -127,6 +195,10 @@ def query_cross_paper(graph):
         ],
         "note": "跨篇共享节点必须同时保存各篇独立证据；kept_separate 不合并，undetermined 不强行判断。",
     }
+    node_ids = [node.get("id") for node in shared]
+    for record in relevant_alignment:
+        node_ids.extend(record.get("node_ids", []))
+    return attach_subgraph(result, graph, node_ids)
 
 
 def query_neighbors(graph, args):
@@ -139,13 +211,14 @@ def query_neighbors(graph, args):
     for edge in related:
         neighbor_ids.update((edge.get("subject"), edge.get("object")))
     neighbor_ids.discard(args.node)
-    return {
+    result = {
         "query": {"kind": "neighbors", "node": args.node},
         "count": len(neighbor_ids),
         "center": index[args.node],
         "neighbors": [index[node_id] for node_id in sorted(neighbor_ids)],
         "edges": [compact_edge(edge, index) for edge in related],
     }
+    return attach_subgraph(result, graph, [args.node] + sorted(neighbor_ids), related)
 
 
 def query_path(graph, args):
@@ -167,13 +240,14 @@ def query_path(graph, args):
                 previous[neighbor] = current
                 queue.append(neighbor)
     if args.dst not in previous:
-        return {
+        result = {
             "query": {"kind": "path", "from": args.src, "to": args.dst},
             "count": 0,
             "found": False,
             "path_node_ids": [],
             "note": "未找到路径；不补造中间关系。",
         }
+        return attach_subgraph(result, graph, [], [])
     path = [args.dst]
     while path[-1] != args.src:
         path.append(previous[path[-1]])
@@ -183,7 +257,7 @@ def query_path(graph, args):
         matches = [edge for edge in graph.get("edges", [])
                    if {edge.get("subject"), edge.get("object")} == {left, right}]
         path_edges.extend(compact_edge(edge, index) for edge in matches)
-    return {
+    result = {
         "query": {"kind": "path", "from": args.src, "to": args.dst},
         "count": len(path),
         "found": True,
@@ -192,6 +266,9 @@ def query_path(graph, args):
         "path_edges": path_edges,
         "note": "路径发现按无向连通搜索；每条边仍保留原 subject → object 方向。",
     }
+    path_edge_ids = {edge.get("id") for edge in path_edges}
+    selected = [edge for edge in graph.get("edges", []) if edge.get("id") in path_edge_ids]
+    return attach_subgraph(result, graph, path, selected)
 
 
 def main():
