@@ -30,7 +30,7 @@ EVIDENCE_STRENGTH = {"direct", "indirect"}
 SOURCE_IDS = {"primary", "secondary"}
 CONDITION_REQUIRED = {"outperforms", "achieves", "contradicts"}
 RELATION_ENDPOINTS = {
-    "uses": ({"method", "task"}, {"method", "material", "task"}),
+    "uses": ({"researcher", "method", "task"}, {"method", "material", "task"}),
     "evaluates": ({"method"}, {"task", "material"}),
     "compares": ({"method", "material"}, {"method", "material"}),
     "outperforms": ({"method", "material"}, {"method", "material"}),

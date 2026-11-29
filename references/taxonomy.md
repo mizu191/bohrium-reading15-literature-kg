@@ -42,7 +42,7 @@
 
 | type | 中文 | 语义 | subject 允许类型 | object 允许类型 | condition |
 | --- | --- | --- | --- | --- | --- |
-| `uses` | 使用 | subject 使用/采用 object | method, task | method, material, task | 无则 `null` |
+| `uses` | 使用 | subject 使用/采用 object；含“研究者采用某方法/材料/任务” | researcher, method, task | method, material, task | 无则 `null` |
 | `evaluates` | 评估 | method 在 task 或数据集上被评估 | method | task, material | 无则 `null` |
 | `compares` | 比较 | subject 与 object 被比较，比较不等于优于 | method, material | method, material | 建议写比较设置 |
 | `outperforms` | 优于 | subject 在某指标/条件下优于 object | method, material | method, material | **必填**指标与条件 |

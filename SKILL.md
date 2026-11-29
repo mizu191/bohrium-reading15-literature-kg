@@ -62,6 +62,15 @@ python3 /skills/weekly-skill/scripts/finalize_result.py \
 5. `merged` 的 `node_ids=[canonical_id]`；`kept_separate/undetermined` 的
    `canonical_id=null` 且保留至少两个节点。候选名称、证据与最终节点必须一致。
 
+证据绑定或校验修复时用 `find_evidence.py` 按名称查真实段落、按 `paragraph_id` 回读原文，
+从返回的 `text` 复制连续逐字 `quote`，不要臆造段落 ID 或引文：
+
+```bash
+python3 /skills/weekly-skill/scripts/find_evidence.py --input /input --term "DFT"
+python3 /skills/weekly-skill/scripts/find_evidence.py \
+  --input /input --source-id primary --paragraph-id p12
+```
+
 在每个批量新增或对齐阶段结束后，把实际操作写入 `/app/work/change-records.json`，每项至少含
 `action`、`target_id`、`detail`，对齐操作另含 `alignment_id`。可用 `record_change.py` 追加，
 也可一次写入本阶段的操作数组；不要为每个节点单独调用命令，不要从最终图反推操作历史。
@@ -134,6 +143,7 @@ python3 /skills/weekly-skill/scripts/check_result.py \
 
 - `references/`：图谱 JSON Schema、实体/关系/证据/对齐受控定义。
 - `scripts/inspect_corpus.py`：输入盘点与阅读文本导出。
+- `scripts/find_evidence.py`：按名称或段落 ID 检索真实原文，用于绑定与修复证据。
 - `scripts/validate_graph.py`：结构与逐字证据校验。
 - `scripts/query_graph.py`、`run_queries.py`：单条与批量真实查询。
 - `scripts/record_change.py`：追加实际操作记录。

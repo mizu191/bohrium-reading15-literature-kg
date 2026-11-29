@@ -92,6 +92,7 @@ python3 /skills/weekly-skill/scripts/record_change.py \
 | 输入识别 | `inspect_corpus.py` 盘点真实文件与段落 ID | 不把未识别的 JSON 结构误判为空论文 |
 | 实体抽取 | 六类受控实体；区分化学概念、物理样品、模型实例和数值结论 | 不凭常识补对象 |
 | 证据绑定 | 每条证据含 `source_id + paragraph_id + quote`；节点另含 `mention_type` | success 要求 `content_check_complete=true`，覆盖所有来源和全部证据项 |
+| 证据定位 | `find_evidence.py` 按名称或段落 ID 返回真实原文段落 | 逐字引文来自实际材料，修复校验错误时不臆造段落 ID |
 | 关系抽取 | 八类受控关系、端点类型、方向和 `condition`；直接/间接证据分级 | 不把共现、转述或推测当直接证据 |
 | 跨篇对齐 | `merged / kept_separate / undetermined`；合并后只留规范节点并折叠全部来源 | 无重复节点，也不误并不同对象 |
 | 增量更新 | primary 编号稳定，secondary 只追加或向既有规范节点补证据 | 新增、合并、冲突有记录 |
@@ -102,6 +103,9 @@ python3 /skills/weekly-skill/scripts/record_change.py \
 ## 5. 查询接口
 
 ```bash
+# 按名称查真实原文段落，复制逐字证据或修复段落 ID
+python3 scripts/find_evidence.py --input /input --term "DFT"
+python3 scripts/find_evidence.py --input /input --source-id primary --paragraph-id p12
 # 按类型与来源检索节点
 python3 scripts/query_graph.py --graph graph.json --query nodes --type method --source-id primary
 # 按名称或别名进行不区分大小写的子串检索
@@ -170,6 +174,7 @@ references/graph-schema.json     图谱 JSON Schema v2.0
 references/taxonomy.md           实体、关系、证据与对齐定义
 scripts/kg_common.py             共享语料处理函数
 scripts/inspect_corpus.py        输入盘点
+scripts/find_evidence.py         按名称/段落 ID 检索真实原文证据
 scripts/validate_graph.py        结构、ID、对齐与逐字证据校验
 scripts/query_graph.py           单条图谱查询，返回子图、证据与答案
 scripts/run_queries.py           批量执行至少三个真实查询
