@@ -42,7 +42,7 @@
 
 | type | 中文 | 语义 | subject 允许类型 | object 允许类型 | condition |
 | --- | --- | --- | --- | --- | --- |
-| `uses` | 使用 | subject 使用/采用 object；含“研究者采用某方法/材料/任务” | researcher, method, task | method, material, task | 无则 `null` |
+| `uses` | 使用 | subject 使用/采用 object；主语是方法或任务，而不是泛称“研究者” | method, task | method, material, task | 无则 `null` |
 | `evaluates` | 评估 | method 在 task 或数据集上被评估 | method | task, material | 无则 `null` |
 | `compares` | 比较 | subject 与 object 被比较，比较不等于优于 | method, material | method, material | 建议写比较设置 |
 | `outperforms` | 优于 | subject 在某指标/条件下优于 object | method, material | method, material | **必填**指标与条件 |
@@ -55,7 +55,9 @@
 
 ### 直接证据（evidence_strength = direct）
 
-- “We used X to compute Y.”：可建 `uses`，端点类型仍须符合上表。
+- “We used X to compute Y.”：可建 `uses`；主语是真正被执行的方法/工具 X，宾语是其作用的材料或任务 Y。
+  句首的 “We/作者” 是叙述者，不作为 `researcher` 节点连出 `uses` 边。例如
+  “We used DFT to compute energies for MAPbI3” 建 `DFT --uses--> MAPbI3`，不建“作者 --uses--> DFT”。
 - “Our method outperforms the baseline by 3.2% on ImageNet.”：可建 `outperforms`，
   `condition = "ImageNet top-1 accuracy; difference = 3.2%"`。
 - “These results are consistent with the finding of [ref].”：若两个结论节点均真实存在，可建
